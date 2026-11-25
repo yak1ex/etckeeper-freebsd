@@ -10,28 +10,28 @@ portmaster itself.
 
 The product is `etckeeper-freebsd`; sibling `pkg` and `portmaster` checkouts are
 references. FreeBSD is the target; Windows/Cygwin is the current development
-host. The wrapper is a design, not an implemented feature. The two README
-limitations are hardlinks and portmaster's static pkg deletion path. Work should
-first establish a reproducible, isolated FreeBSD verification baseline and
-address failure handling needed for reliable integration.
+host. T002 established a runnable QEMU baseline: 9 tests pass, one fails due to
+a nonportable `root` group fixture, and one debug test is skipped. The wrapper
+is a design, not an implemented feature. The two README
+limitations are hardlinks and portmaster's static pkg deletion path. The next
+work makes the suite portable and addresses failure handling needed for
+reliable integration.
 
 ## Current plan
 
-1. `T002` — establish and document an isolated FreeBSD test baseline.
-2. `T003` — establish failure-handling and regression-test robustness.
-3. `T004` — implement and verify a whole-run portmaster wrapper.
+1. `T003` — establish failure-handling and regression-test robustness.
+2. `T004` — implement and verify a whole-run portmaster wrapper.
 
 - Selection basis: Obtain reliable platform evidence before changing package
   lifecycle behavior; fix prerequisite error handling before integration.
-- Last reviewed: 2026-11-18.
+- Last reviewed: 2026-11-25.
 
 ## Active work
 
-- Task: `T002`
-- Current step: Provision the disposable guest, transfer sources and run a
-  meaningful existing or focused test.
-- Waiting on: `agent`
-- Required action: Complete and verify the guest baseline where possible.
+- Task: `none`
+- Current step: T002 complete; T003 is next in the ordered plan.
+- Waiting on: `none`
+- Required action: None.
 
 ## Tasks
 
@@ -48,22 +48,27 @@ address failure handling needed for reliable integration.
 
 ### T002 — Establish FreeBSD testing
 
-- Status: in progress
+- Status: completed
 - Objective: Provide a repeatable, isolated development and verification setup.
 - Scope: Assess host QEMU, provide guest and manual-host guidance, establish the
   existing test suite's prerequisites and record actual platform results.
 - Acceptance criteria: A disposable FreeBSD environment boots, sources can be
   transferred safely, and at least one meaningful existing or focused test runs
   with results recorded; manual-host fallback is documented.
-- Implemented: QEMU assessed; verified FreeBSD image and overlays created
-  outside Git; guest procedure documented in `doc/freebsd-test-environment.md`.
+- Implemented: QEMU guest provisioned with existing test prerequisites and
+  loopback-only SSH; source archive and runner transferred with matching
+  hashes. Added `tools/freebsd-baseline.sh`, updated guest setup instructions,
+  and recorded evidence in `doc/verification/2026-11-25-freebsd-baseline.md`.
 - Verification: QEMU 11.1.0 reports TCG and WHPX accelerators on this host.
   Official FreeBSD 15.1 amd64 UFS QCOW2 archive SHA-256 verified against the
   release checksum; `qemu-img check` found no errors. TCG booted FreeBSD
   15.1-RELEASE to a root console; WHPX remained at early kernel boot during
   this check. Host Bats was not found. Six relevant shell scripts passed
-  `sh -n` under Cygwin; this is not a FreeBSD behavior test.
-- Remaining: Guest provisioning, source transfer and test execution.
+  `sh -n` under Cygwin. On 2026-11-25, the existing suite ran on FreeBSD as
+  root: 9 passed, 1 failed (`install: unknown group root`), 1 debug test skipped.
+  Runner shell syntax passed on FreeBSD, and logs were retrieved to the host.
+- Remaining: None for baseline establishment. Fix the known portability failure
+  and implement focused hook robustness coverage under T003.
 
 ### T003 — Establish integration robustness
 
@@ -72,11 +77,14 @@ address failure handling needed for reliable integration.
   command arguments or package-command exit status, with regression coverage.
 - Scope: Investigate and fix concrete prerequisite failures in the FreeBSD
   hooks and wrappers without introducing the portmaster transaction yet.
+  First correct the nonportable ownership fixture identified by T002.
 - Acceptance criteria: Focused regression tests cover success and failures;
   relevant existing behavior is verified in FreeBSD and documented.
 - Implemented: None.
-- Verification: Source inspection only; no fix or regression test yet.
-- Remaining: Baseline and implement narrowly scoped fixes after T002.
+- Verification: T002 identified a failing `root:root` fixture on FreeBSD;
+  hook behavior remains source-inspected only, without regression coverage.
+- Remaining: Correct the ownership fixture, then implement narrowly scoped
+  hook fixes and regression coverage using the established guest baseline.
 
 ### T004 — Capture whole portmaster runs
 

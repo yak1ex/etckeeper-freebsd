@@ -52,6 +52,9 @@ Run commands from this repository on FreeBSD unless otherwise specified.
   use only in a disposable guest. The install modifies `make.conf`.
 - Existing test suite: `gmake test`; inspect its Bats and fakeroot requirements
   and run in an isolated FreeBSD environment. Do not assume it is installed.
+- Baseline with retained evidence: `sh tools/freebsd-baseline.sh` as root in
+  the disposable FreeBSD guest. It runs the existing suite without installing
+  etckeeper; see `doc/verification/2026-11-25-freebsd-baseline.md` for results.
 - Focused checks: execute the relevant new test script or Bats test when added.
 - Shell syntax: `sh -n <script>` for POSIX shell scripts (not Bats files).
 - C plugin build: `cd pkgng && make` with FreeBSD pkg development files present.
