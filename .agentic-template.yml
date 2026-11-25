@@ -1,0 +1,9 @@
+schema_version: 1
+source: https://github.com/yak1ex/agentic-coding-templates
+base_release: "2026-09-27"
+base_revision: "68fd351ca6c282121e6933a1fde7675024ecfb0b"
+adopted_at: "2026-11-18"
+last_reviewed_revision: "68fd351ca6c282121e6933a1fde7675024ecfb0b"
+components:
+  - base/AGENTS.md
+  - base/TASKS.md
