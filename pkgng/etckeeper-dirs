@@ -8,15 +8,23 @@ fi
 
 conf="$ETCKEEPER_CONF_DIR/etckeeper.conf"
 
-if [ -e $conf ]; then
-	. $conf
+if [ -e "$conf" ]; then
+	. "$conf" || exit $?
 fi
 
+result=0
 for dir in $AUTOCOMMIT_DIRS; do
-    env ETCKEEPER_DIR=$dir /usr/local/bin/etckeeper $*
+    env ETCKEEPER_DIR="$dir" /usr/local/bin/etckeeper "$@"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        [ "$result" -ne 0 ] || result=$status
+        # A failed pre-hook must stop the package operation.
+        [ "$1" != pre-install ] || exit "$result"
+    fi
 done
-if [ "$1" = post-install ]; then
+if [ "$1" = post-install ] && [ "$result" -eq 0 ]; then
 	pl="/var/cache/etckeeper/packagelist"
 	rm -f $pl.pre-install $pl.fmt
 	rm -f $pl.found-pkgs $pl.found-packages
 fi
+exit "$result"

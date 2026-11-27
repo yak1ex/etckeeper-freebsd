@@ -1,6 +1,10 @@
 #!/bin/sh
 PKG_BIN=$1
 shift
-/usr/local/libexec/etckeeper/etckeeper-dirs pre-install
-$PKG_BIN delete -y $*
+/usr/local/libexec/etckeeper/etckeeper-dirs pre-install || exit $?
+"$PKG_BIN" delete -y "$@"
+result=$?
 /usr/local/libexec/etckeeper/etckeeper-dirs post-install
+post_result=$?
+[ "$result" -eq 0 ] || exit "$result"
+exit "$post_result"

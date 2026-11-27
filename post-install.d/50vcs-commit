@@ -2,6 +2,7 @@
 set -e
 
 pl="/var/cache/etckeeper/packagelist"
+status=0
 
 # Parent process is etckeeper
 # (Only procps ps is currently supported, others will fail,
@@ -98,4 +99,6 @@ fi
 if [ "$LOWLEVEL_PACKAGE_MANAGER" != pkgng ]; then
 	rm -f $pl.pre-install $pl.fmt
 	rm -f $pl.found-pkgs $pl.found-packages
+else
+	exit "$status"
 fi

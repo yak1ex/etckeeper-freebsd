@@ -108,8 +108,18 @@ call_etckeeper(char *arg)
 		return (EPKG_FATAL);
 	}
 	while (waitpid(pid, &pstat, 0) == -1) {
-		if (errno != EINTR)
+		if (errno != EINTR) {
+			pkg_plugin_errno(self, "Failed to wait for process", arg);
 			return (EPKG_FATAL);
+		}
+	}
+
+	if (!WIFEXITED(pstat)) {
+		if (WIFSIGNALED(pstat))
+			pkg_plugin_error(self, "etckeeper terminated by signal %d", WTERMSIG(pstat));
+		else
+			pkg_plugin_error(self, "etckeeper did not exit normally");
+		return (EPKG_FATAL);
 	}
 
 	if ((error = WEXITSTATUS(pstat)) != 0) {

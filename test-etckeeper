@@ -66,12 +66,12 @@ check_root() {
 	fi
 }
 
-@test "root_test: create file owned by root:root" {
+@test "root_test: create file owned by root and group zero" {
 	check_root || skip
 	local testfile="file5"
 	local mode="0644"
 	local owner="root"
-	local group="root"
+	local group="$(id -gn root)"
 	install -o $owner -g $group -m $mode /dev/null $testdir/$testfile
 	run commit "commit 5"
 	[ $(grep -E -c "^${chmod_str} ${mode} .*${testfile}'$" $metadata) -eq 1 ]

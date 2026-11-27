@@ -10,26 +10,24 @@ portmaster itself.
 
 The product is `etckeeper-freebsd`; sibling `pkg` and `portmaster` checkouts are
 references. FreeBSD is the target; Windows/Cygwin is the current development
-host. T002 established a runnable QEMU baseline: 9 tests pass, one fails due to
-a nonportable `root` group fixture, and one debug test is skipped. The wrapper
+host. T003 corrected the ownership fixture: the FreeBSD suite now has 10
+passing tests and one debug skip; all 7 focused regressions pass. The wrapper
 is a design, not an implemented feature. The two README
 limitations are hardlinks and portmaster's static pkg deletion path. The next
-work makes the suite portable and addresses failure handling needed for
-reliable integration.
+work implements whole-run coordination using the verified robustness fixes.
 
 ## Current plan
 
-1. `T003` — establish failure-handling and regression-test robustness.
-2. `T004` — implement and verify a whole-run portmaster wrapper.
+1. `T004` — implement and verify a whole-run portmaster wrapper.
 
 - Selection basis: Obtain reliable platform evidence before changing package
   lifecycle behavior; fix prerequisite error handling before integration.
-- Last reviewed: 2026-11-25.
+- Last reviewed: 2026-11-26.
 
 ## Active work
 
 - Task: `none`
-- Current step: T002 complete; T003 is next in the ordered plan.
+- Current step: T003 complete; T004 is next in the ordered plan.
 - Waiting on: `none`
 - Required action: None.
 
@@ -72,7 +70,7 @@ reliable integration.
 
 ### T003 — Establish integration robustness
 
-- Status: pending
+- Status: completed
 - Objective: Make package hook failure behavior observable and prevent loss of
   command arguments or package-command exit status, with regression coverage.
 - Scope: Investigate and fix concrete prerequisite failures in the FreeBSD
@@ -80,11 +78,20 @@ reliable integration.
   First correct the nonportable ownership fixture identified by T002.
 - Acceptance criteria: Focused regression tests cover success and failures;
   relevant existing behavior is verified in FreeBSD and documented.
-- Implemented: None.
-- Verification: T002 identified a failing `root:root` fixture on FreeBSD;
-  hook behavior remains source-inspected only, without regression coverage.
-- Remaining: Correct the ownership fixture, then implement narrowly scoped
-  hook fixes and regression coverage using the established guest baseline.
+- Implemented: Portable root ownership fixture; quoted wrapper arguments;
+  pre-hook fail-fast behavior; package exit status preservation; directory
+  failure propagation and snapshot retention; plugin signal/wait diagnostics.
+  Added pkgng commit-failure propagation, isolated Bats regressions and a C
+  plugin API-stub harness. Other package managers retain legacy behavior.
+- Verification: FreeBSD 15.1-RELEASE: all 7 focused tests passed; existing suite
+  10 passed, 1 debug skip; plugin harness passed six process-result cases.
+  Shell syntax and diff checks passed. Native plugin build could not run to
+  completion because the guest lacks pkgconf and pkg.h. Details and limits:
+  `doc/verification/2026-11-26-integration-robustness.md`.
+- Remaining: None within the focused robustness scope. Native plugin build and
+  live package lifecycle verification carry forward to T004; pkg's reference
+  implementation ignores plugin callback return values, so only the wrappers
+  guarantee pre-hook abort.
 
 ### T004 — Capture whole portmaster runs
 
@@ -92,6 +99,8 @@ reliable integration.
 - Objective: Add `etckeeper-portmaster` with one logical transaction per run.
 - Scope: Nested hook coordination, snapshot ownership, failure and recovery
   behavior, installation and documentation, based on the design investigation.
+  Provision the existing native plugin build requirements and verify the plugin
+  against the actual pkg API before live package lifecycle testing.
 - Acceptance criteria: Unmodified portmaster's delete/install paths are captured
   in both configured repositories; failure and interruption paths are verified
   on FreeBSD; no claim of atomic multi-repository rollback is made.

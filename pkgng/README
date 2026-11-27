@@ -1,3 +1,22 @@
+Failure handling:
+The ports wrappers abort before running pkg when a pre-install hook fails.
+After pkg runs, they always attempt post-install to capture partial changes.
+A failed pkg status takes precedence over a post-install failure; otherwise
+the wrapper returns the post-install status. Arguments are passed unchanged.
+The directory dispatcher stops at the first pre-install failure, but attempts
+all configured directories after installation. Failed post-install dispatch
+retains the shared package snapshot for investigation. This is not rollback.
+
+Focused tests (from the source root, in a disposable FreeBSD guest):
+    bats tools/test-pkgng.bats
+    sh tools/test-pkgng-plugin.sh
+These use private copies and a stub pkg API; they do not install hooks or
+perform package operations. The plugin harness covers process result handling,
+not the pkg runtime's handling of hook return values.
+The reference pkg source discards plugin callback return values; reporting
+EPKG_FATAL from this plugin does not guarantee that pkg aborts. Pre-hook
+fail-fast behavior described above applies to the ports wrappers.
+
 To use on FreeBSD, install etckeeper manually and install the plugin
 with:
  $ cd pkgng
