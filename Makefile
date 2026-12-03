@@ -28,6 +28,13 @@ build: etckeeper.spec etckeeper.version
 	-$(PYTHON) ./etckeeper-bzr/__init__.py build || echo "** bzr support not built"
 	-$(PYTHON) ./etckeeper-dnf/etckeeper.py build || echo "** DNF support not built"
 
+ifeq ($(LOWLEVEL_PACKAGE_MANAGER),pkgng)
+build install: pkgng/portmaster-run
+
+pkgng/portmaster-run: pkgng/portmaster-run.c
+	$(CC) $(CFLAGS) $(LDFLAGS) -Wall -Wextra -o $@ $<
+endif
+
 install: etckeeper.version $(CMAN)
 	mkdir -p $(DESTDIR)$(etcdir)/etckeeper/ $(DESTDIR)$(vardir)/cache/etckeeper/
 	$(CP) *.d $(DESTDIR)$(etcdir)/etckeeper/
@@ -81,6 +88,9 @@ ifeq ($(HIGHLEVEL_PACKAGE_MANAGER),zypper)
 endif
 ifeq ($(LOWLEVEL_PACKAGE_MANAGER),pkgng)
 	$(INSTALL_EXE) pkgng/pkg-delete-wrapper $(DESTDIR)$(libexecdir)/etckeeper/pkg-delete-wrapper
+	mkdir -p $(DESTDIR)$(prefix)/sbin
+	$(INSTALL_EXE) pkgng/etckeeper-portmaster $(DESTDIR)$(prefix)/sbin/etckeeper-portmaster
+	$(INSTALL_EXE) pkgng/portmaster-run $(DESTDIR)$(libexecdir)/etckeeper/portmaster-run
 	$(INSTALL_EXE) pkgng/pkg-register-wrapper $(DESTDIR)$(libexecdir)/etckeeper/pkg-register-wrapper
 	$(INSTALL_EXE) pkgng/etckeeper-dirs $(DESTDIR)$(libexecdir)/etckeeper/etckeeper-dirs
 	mkdir -p $(DESTDIR)$(etcdir)/periodic/daily
@@ -96,6 +106,7 @@ endif
 
 clean: etckeeper.spec etckeeper.version
 	rm -rf build etckeeper.8.gz
+	rm -f pkgng/portmaster-run
 
 test:
 	mkdir $(TESTDIR)

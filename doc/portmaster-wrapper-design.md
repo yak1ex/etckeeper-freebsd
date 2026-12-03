@@ -1,8 +1,9 @@
 # Investigation: etckeeper-portmaster
 
 Scope: one logical etckeeper transaction around an unmodified portmaster.
-This is a proposed design based on local source inspection, not an implemented
-or FreeBSD-tested feature. One transaction means one operation boundary; it
+This is the original proposed design based on local source inspection.
+The implementation and its conservative interruption policy are documented in
+[the wrapper guide](portmaster-wrapper.md); see `TASKS.md` for validation status. One transaction means one operation boundary; it
 does not provide rollback or atomic commits across repositories.
 
 ## Recommended interface

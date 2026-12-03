@@ -12,6 +12,26 @@ if [ -e "$conf" ]; then
 	. "$conf" || exit $?
 fi
 
+state=${ETCKEEPER_CACHE_DIR:-/var/cache/etckeeper}/portmaster-active
+case "$1" in
+pre-install|post-install)
+    if [ -n "${ETCKEEPER_PORTMASTER_TOKEN:-}" ]; then
+        if [ -d "$state" ] &&
+            [ "$(cat "$state/token" 2>/dev/null)" = "$ETCKEEPER_PORTMASTER_TOKEN" ] &&
+            [ "$(cat "$state/phase" 2>/dev/null)" = running ] &&
+            kill -0 "$(cat "$state/pid" 2>/dev/null)" 2>/dev/null; then
+            exit 0
+        fi
+        echo 'etckeeper: invalid or stale portmaster transaction' >&2
+        exit 1
+    fi
+    if [ -d "$state" ]; then
+        echo "etckeeper: active or unfinished portmaster transaction: $state" >&2
+        exit 1
+    fi
+    ;;
+esac
+
 result=0
 for dir in $AUTOCOMMIT_DIRS; do
     env ETCKEEPER_DIR="$dir" /usr/local/bin/etckeeper "$@"

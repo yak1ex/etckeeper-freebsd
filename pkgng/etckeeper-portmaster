@@ -1,0 +1,125 @@
+#!/bin/sh
+# A durable transaction directory is also the lock. Never steal stale state.
+set -eu
+umask 077
+ETCKEEPER_CONF_DIR=${ETCKEEPER_CONF_DIR:-/usr/local/etc/etckeeper}
+. "$ETCKEEPER_CONF_DIR/etckeeper.conf"
+cache=${ETCKEEPER_CACHE_DIR:-/var/cache/etckeeper}
+state=$cache/portmaster-active
+etckeeper=/usr/local/bin/etckeeper
+portmaster=/usr/local/sbin/portmaster
+pkg=/usr/local/sbin/pkg-static
+runner=/usr/local/libexec/etckeeper/portmaster-run
+fail() { echo "etckeeper-portmaster: $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || fail 'root is required'
+[ -z "${ETCKEEPER_PORTMASTER_TOKEN:-}" ] || fail 'recursive wrapper invocation'
+recover=${ETCKEEPER_PORTMASTER_RECOVER:-}
+if [ -n "$recover" ]; then
+    [ "$recover" = writers-stopped ] || fail 'recovery requires writers-stopped acknowledgement'
+    [ "$#" -eq 0 ] || fail 'recovery does not accept portmaster arguments'
+    [ -f "$state/targets" ] && [ -f "$state/packagelist.fmt" ] || fail 'incomplete snapshot; inspect and archive state manually'
+    if kill -0 "$(cat "$state/pid" 2>/dev/null)" 2>/dev/null; then
+        fail 'transaction owner is still alive'
+    fi
+    if kill -0 "$(cat "$state/supervisor-pid" 2>/dev/null)" 2>/dev/null; then
+        fail 'transaction supervisor is still alive'
+    fi
+    mkdir "$state/recovery-lock" 2>/dev/null || fail 'another recovery is active or unfinished'
+    trap 'rmdir "$state/recovery-lock" 2>/dev/null || :' EXIT
+    AUTOCOMMIT_DIRS=$(cat "$state/targets")
+fi
+[ -n "${AUTOCOMMIT_DIRS:-}" ] || fail 'AUTOCOMMIT_DIRS is empty'
+for executable in "$etckeeper" "$portmaster" "$pkg" "$runner"; do
+    [ -x "$executable" ] || fail "missing executable: $executable"
+done
+# The first wrapper supports Git repositories. Legacy hook VCS support remains.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+set -f
+for dir in $AUTOCOMMIT_DIRS; do
+    case "$dir" in /*) ;; *) fail "target must be absolute: $dir" ;; esac
+    [ -d "$dir/.git" ] || fail "Git repository required: $dir"
+    git -C "$dir" rev-parse --verify HEAD >/dev/null || fail "invalid repository: $dir"
+done
+if [ -z "$recover" ]; then
+    mkdir -p "$cache"
+    [ ! -e "$cache/packagelist.pre-install" ] || fail 'unfinished ordinary package snapshot; inspect it before starting'
+    mkdir "$state" 2>/dev/null || fail "active or unfinished transaction: $state; see recovery documentation"
+    # From this point any failure retains the lock and evidence, including preflight.
+    printf '%s\n' preparing > "$state/phase"
+    printf '%s\n' "$$" > "$state/pid"
+    token_dir=$(mktemp -d "$state/token.XXXXXXXX")
+    token=${token_dir##*/}
+    printf '%s\n' "$token" > "$state/token"
+    : > "$state/arguments"
+    [ "$#" -eq 0 ] || printf '%s\0' "$@" > "$state/arguments"
+    printf '%s\n' $AUTOCOMMIT_DIRS > "$state/targets"
+fi
+export ETCKEEPER_PACKAGE_SNAPSHOT="$state/packagelist"
+export ETCKEEPER_CONF_DIR
+interrupted() {
+    trap '' HUP INT TERM
+    printf '%s\n' "$1" > "$state/portmaster-status"
+    printf '%s\n' interrupted > "$state/phase"
+    echo "etckeeper-portmaster: interrupted; writers may survive; retain $state for recovery" >&2
+    exit "$1"
+}
+trap 'interrupted 129' HUP
+trap 'interrupted 130' INT
+trap 'interrupted 143' TERM
+if [ -z "$recover" ]; then
+    "$pkg" query -a '%n-%v' > "$state/packagelist.pre-install"
+    LC_ALL=C sort "$state/packagelist.pre-install" -o "$state/packagelist.pre-install"
+    printf '\n' > "$state/packagelist.fmt"
+fi
+clean() {
+    changes=$(git -C "$1" status --porcelain) || return 1
+    [ -z "$changes" ]
+}
+if [ -z "$recover" ]; then
+    while IFS= read -r dir; do
+        ETCKEEPER_DIR="$dir" "$etckeeper" pre-install || fail "preflight failed: $dir; retained $state"
+        clean "$dir" || fail "repository not clean after preflight: $dir; retained $state"
+    done < "$state/targets"
+    printf '%s\n' running > "$state/phase"
+    result=0
+    # Keep the real command in the foreground, preserving terminal input and output.
+    ETCKEEPER_PORTMASTER_TOKEN="$token" ETCKEEPER_CACHE_DIR="$cache" "$runner" "$state" "$portmaster" "$@" || result=$?
+    printf '%s\n' "$result" > "$state/portmaster-status"
+    if [ "$(cat "$state/writers-stopped" 2>/dev/null)" != "$result" ] || [ "$result" -ge 128 ]; then
+        printf '%s\n' interrupted > "$state/phase"
+        echo "etckeeper-portmaster: command subtree not safely completed; retained $state" >&2
+        [ "$result" -ne 0 ] || result=125
+        printf '%s\n' "$result" > "$state/portmaster-status"
+        exit "$result"
+    fi
+else
+    result=$(cat "$state/portmaster-status" 2>/dev/null || echo 125)
+    case "$result" in ''|*[!0-9]*) fail 'invalid saved status' ;; esac
+    printf '%s\n' "$$" > "$state/pid"
+fi
+printf '%s\n' finalizing > "$state/phase"
+final_result=0
+if "$pkg" query -a '%n-%v' > "$state/packagelist.final.tmp"; then
+    LC_ALL=C sort "$state/packagelist.final.tmp" > "$state/packagelist.final" || final_result=1
+else
+    final_result=1
+fi
+if [ "$final_result" -eq 0 ]; then
+    export ETCKEEPER_PORTMASTER_RESULT="$result"
+    while IFS= read -r dir; do
+        if ETCKEEPER_DIR="$dir" "$etckeeper" post-install && clean "$dir"; then
+            printf '%s\n' "$dir" >> "$state/completed"
+        else
+            echo "etckeeper-portmaster: finalization failed: $dir" >&2
+            final_result=1
+        fi
+    done < "$state/targets"
+fi
+if [ "$final_result" -eq 0 ]; then
+    rm -rf "$state"
+else
+    printf '%s\n' failed > "$state/phase"
+    echo "etckeeper-portmaster: recovery required: $state" >&2
+fi
+[ "$result" -ne 0 ] || result=$final_result
+exit "$result"

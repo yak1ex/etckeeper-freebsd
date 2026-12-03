@@ -10,26 +10,29 @@ portmaster itself.
 
 The product is `etckeeper-freebsd`; sibling `pkg` and `portmaster` checkouts are
 references. FreeBSD is the target; Windows/Cygwin is the current development
-host. T003 corrected the ownership fixture: the FreeBSD suite now has 10
-passing tests and one debug skip; all 7 focused regressions pass. The wrapper
-is a design, not an implemented feature. The two README
-limitations are hardlinks and portmaster's static pkg deletion path. The next
-work implements whole-run coordination using the verified robustness fixes.
+host. T003 established the robustness baseline. T004 implements and verifies
+whole-run portmaster coordination, native descendant supervision and explicit
+recovery. FreeBSD focused, baseline, native, terminal and live lifecycle checks
+passed in the disposable guest. Awaiting user verification on actual running
+FreeBSD environments before completion. Hardlink preservation and hidden nested
+package-script failures remain candidates.
 
 ## Current plan
 
-1. `T004` — implement and verify a whole-run portmaster wrapper.
+1. `T004` - Awaiting user verification on actual running FreeBSD environments.
+   Implementation and disposable-guest checks are ready; candidates await triage.
 
 - Selection basis: Obtain reliable platform evidence before changing package
   lifecycle behavior; fix prerequisite error handling before integration.
-- Last reviewed: 2026-11-26.
+- Last reviewed: 2026-12-03.
 
 ## Active work
 
-- Task: `none`
-- Current step: T003 complete; T004 is next in the ordered plan.
-- Waiting on: `none`
-- Required action: None.
+- Task: `T004`
+- Current step: Awaiting user verification; implementation and guest evidence recorded.
+- Waiting on: `User`
+- Required action: Check behavior on actual running FreeBSD environments and
+  report results, including the FreeBSD version and relevant operations.
 
 ## Tasks
 
@@ -95,7 +98,7 @@ work implements whole-run coordination using the verified robustness fixes.
 
 ### T004 — Capture whole portmaster runs
 
-- Status: pending
+- Status: in progress
 - Objective: Add `etckeeper-portmaster` with one logical transaction per run.
 - Scope: Nested hook coordination, snapshot ownership, failure and recovery
   behavior, installation and documentation, based on the design investigation.
@@ -104,9 +107,30 @@ work implements whole-run coordination using the verified robustness fixes.
 - Acceptance criteria: Unmodified portmaster's delete/install paths are captured
   in both configured repositories; failure and interruption paths are verified
   on FreeBSD; no claim of atomic multi-repository rollback is made.
-- Implemented: Design only, in `doc/portmaster-wrapper-design.md`.
-- Verification: Local source inspection only; not implemented or runtime tested.
-- Remaining: Refine and implement after baseline and robustness work.
+- Implemented: Root-only Git wrapper, shared static snapshots, nested hook
+  suppression, checked cleanliness/metadata, durable ownership, periodic
+  exclusion, all-target finalization, exit-status precedence, native FreeBSD
+  descendant reaper and explicit recovery. Added installation, usage guidance,
+  focused Bats/native/terminal tests and a disposable live ports fixture.
+- Verification: FreeBSD 15.1-RELEASE: 19 focused tests passed; native reaper
+  orphan/HUP/INT/TERM/SIGKILL checks passed; interactive terminal passed.
+  Native pkg plugin build/install, plugin-enabled query and API stub harness
+  passed. Existing suite: 10 passed, one debug skip. Live unmodified portmaster
+  install/upgrades/delete/recursion, commit failure in either repository and
+  explicit recovery, install failure after deletion, and TERM during install
+  with recovery all passed. Both repositories finished clean with eight commits
+  each (initial plus seven operation commits). Shell syntax and diff checks
+  passed. Evidence and limits:
+  `doc/verification/2026-11-27-portmaster-wrapper.md`.
+- User verification: Awaiting User Verification. The user has not yet checked
+  behavior on actual running FreeBSD environments. Disposable-guest results
+  do not establish that user verification is complete.
+- Remaining: User verification of installation, package lifecycle behavior,
+  interruptions and recovery in the intended running FreeBSD environments.
+  Root/Git-only initial
+  interface; interruptions require explicit recovery; no rollback or atomic
+  cross-repository commit. pkg self-upgrade, forced reboot and production-host
+  tests were not run. No changes to sibling reference repositories.
 
 ## Decisions
 
@@ -149,3 +173,12 @@ work implements whole-run coordination using the verified robustness fixes.
   narrower warning policy sufficient?
 - Possible relationship: Separate work after the testing and wrapper baseline.
 - Disposition: Awaiting triage; not an implementation commitment.
+
+### C002 ? Investigate hidden package-script failures
+
+- Origin: T004 live fixture: pkg reported a failed package pre-install script,
+  while the unmodified portmaster run returned success.
+- Question: Should independent package-script failure detection be added, or
+  should upstream pkg/portmaster behavior be addressed separately?
+- Disposition: Candidate only. T004 preserves the observable portmaster status
+  and documents this limit; no changes to either reference checkout are authorized.

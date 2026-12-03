@@ -24,6 +24,9 @@ fi
 
 # main
 
+[ ! -d "${ETCKEEPER_CACHE_DIR:-/var/cache/etckeeper}/portmaster-active" ] || exit 0
+export ETCKEEPER_CACHE_DIR
+
 rc=0
 
 case "${daily_etckeeper_autocommit_enable:-YES}" in

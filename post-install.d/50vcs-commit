@@ -4,6 +4,23 @@ set -e
 pl="/var/cache/etckeeper/packagelist"
 status=0
 
+# Transaction snapshots are owned by the outer wrapper. Use the complete
+# package difference: pkg which cannot attribute files deleted earlier.
+if [ -n "${ETCKEEPER_PACKAGE_SNAPSHOT:-}" ]; then
+	pl=$ETCKEEPER_PACKAGE_SNAPSHOT
+	[ -f "$pl.pre-install" ] && [ -f "$pl.final" ] || exit 1
+	etckeeper pre-commit
+	changes=$(git status --porcelain) || exit 1
+	if [ -n "$changes" ]; then
+		{
+			printf 'committing changes in %s after portmaster run (exit %s)\n\nPackage changes:\n' "$ETCKEEPER_DIR" "$ETCKEEPER_PORTMASTER_RESULT"
+			diff -U0 "$pl.pre-install" "$pl.final" || [ "$?" -eq 1 ]
+		} > "$pl.message" || exit 1
+		etckeeper commit --stdin < "$pl.message"
+	fi
+	exit 0
+fi
+
 # Parent process is etckeeper
 # (Only procps ps is currently supported, others will fail,
 # so this may end up empty.)

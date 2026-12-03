@@ -1,6 +1,8 @@
 #!/bin/sh
 # Script that can be run daily to autocommit /etc changes.
 set -e
+# Retain ownership even after a crash or a build lasting longer than one day.
+[ ! -d "${ETCKEEPER_CACHE_DIR:-/var/cache/etckeeper}/portmaster-active" ] || exit 0
 if [ -x /usr/local/bin/etckeeper ] && [ -e /usr/local/etc/etckeeper/etckeeper.conf ]; then
 	# avoid autocommit if an install run is in progress
 	lockfile=/var/cache/etckeeper/packagelist.pre-install

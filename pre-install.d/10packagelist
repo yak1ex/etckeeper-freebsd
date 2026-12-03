@@ -1,5 +1,12 @@
 #!/bin/sh
 # This list will be later used when committing.
+# The whole-run owner has already captured and checked its shared snapshot.
+if [ -n "${ETCKEEPER_PACKAGE_SNAPSHOT:-}" ]; then
+	[ -f "$ETCKEEPER_PACKAGE_SNAPSHOT.pre-install" ] &&
+		[ -f "$ETCKEEPER_PACKAGE_SNAPSHOT.fmt" ] || exit 1
+	etckeeper pre-commit
+	exit $?
+fi
 mkdir -p /var/cache/etckeeper/
 etckeeper list-installed > /var/cache/etckeeper/packagelist.pre-install
 etckeeper list-installed fmt > /var/cache/etckeeper/packagelist.fmt
